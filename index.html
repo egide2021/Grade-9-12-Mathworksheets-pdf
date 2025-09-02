@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Grade 9–12 Math Worksheet Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @page { size: A4; margin: 12mm; }
+    @media print {
+      body { background: white; }
+      .no-print { display: none !important; }
+      .print\:shadow-none { box-shadow: none !important; }
+      .break-inside-avoid { break-inside: avoid; }
+      .page-break{ page-break-before: always; }
+    }
+    .school-gradient{background:linear-gradient(90deg,#059669 0%,#facc15 100%);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+    .type-green{color:#059669;font-weight:800}
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div id="root" class="min-h-screen"></div>
+
+  <!-- React 18 + ReactDOM from CDN (production) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <script type="text/javascript">
+  const { useState, useMemo, useEffect } = React;
+  const todayISO = () => new Date().toLocaleDateString('en-US', { timeZone: 'America/Kentucky/Louisville' });
+  const R = Math.random;
+  const randInt = (min, max) => Math.floor(R()*(max-min+1))+min;
+  const shuffle = (arr) => arr.map(v=>[R(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  const gcd = (a,b)=> b===0? Math.abs(a): gcd(b,a%b);
+  const lcm = (a,b)=> Math.abs(a*b)/gcd(a,b);
+  const simpFrac = (n,d)=>{ const g=gcd(n,d); return [n/g,d/g]; };
+  const round = (x, p=2)=> (Math.round(x*10**p)/10**p).toFixed(p);
+
+  // ==================== Strands (5 per grade, 16+ subtopics each) ====================
+  const STRANDS = {
+    'Grade 9': {
+      NQ: { label: 'Number & Quantity', subs: [
+        'Real number system: rational vs irrational','Approximate square & cube roots','Rational exponents (intro)','Radicals: simplify & operations','Scientific notation (read/write)','Scientific notation operations','Significant figures & rounding','Unit conversion (dimensional analysis)','Complex numbers (intro i^2 = −1)','Absolute value & distance','Interval notation (intro)','Set notation & operations','Properties of real numbers','Prime factorization & GCF/LCM','Proportional reasoning review','Percent change & error','Estimation & reasonableness'
+      ]},
+      ALG: { label: 'Algebra', subs: [
+        'Solve linear equations (one variable)','Linear equations with parentheses','Literal equations (rearrange)','Solve linear inequalities & graph','Compound inequalities','Absolute value equations (intro)','Systems by graphing','Systems by substitution','Systems by elimination','Slope, rate of change','Write equation of a line','Parallel & perpendicular lines','Function notation & evaluation','Piecewise-defined functions (value)','Arithmetic sequences (linear)','Linear modeling word problems','Residuals (linear fit, intro)'
+      ]},
+      FUN: { label: 'Functions', subs: [
+        'Domain & range (from graphs)','Function vs non-function','Transformations of linear functions','Families: linear/quadratic/exponential','Quadratic functions: vertex & axis','Quadratic graphs from table','Exponential growth & decay (intro)','Inverse of a linear function','Composition of functions (intro)','Average rate of change','Intercepts & zeros','Piecewise: interpret & evaluate','Symmetry & even/odd (intro)','Recursive vs explicit forms','Model with functions (contexts)','Compare linear vs exponential','Evaluate function from formula'
+      ]},
+      GEO: { label: 'Geometry', subs: [
+        'Distance & midpoint formulas','Slope as rate & geometry','Parallel/perpendicular in the plane','Triangle congruence (SSS,SAS,ASA,AAS)','Triangle inequality & constructions','Isosceles triangles & base angles','Right triangles & Pythagorean Theorem','Special right triangles (30-60-90/45-45-90)','Coordinate proofs (intro)','Area of polygons (tri/quad)','Area of composite figures','Circle basics: circumference & area','Angles formed by transversals','Loci and constructions (intro)','Transformations: trans/rot/reflec','Symmetry & tessellations','3D solids: surface area & volume'
+      ]},
+      DSP: { label: 'Statistics & Probability', subs: [
+        'Mean/median/IQR & outliers','Standard deviation (conceptual)','Normal distribution (68-95-99.7)','Z-scores (intro)','Dot/box/histogram displays','Compare two data sets','Correlation vs causation (intro)','Two-way tables & relative frequency','Sample vs population','Design a study & bias','Simple probability (theoretical)','Experimental probability','Independent vs dependent events','Permutations & combinations (intro)','Conditional probability (intro)','Simulation & randomization','Data modeling (linear fit, intro)'
+      ]}
+    },
+    'Grade 10': {
+      NQ: { label: 'Number & Quantity', subs: [
+        'Rational exponents & radicals','Simplify radical expressions','Rationalizing denominators','Complex numbers (add/sub/mult)','Powers & roots properties','Scientific notation & scale','Significant figures & precision','Dimensional analysis (multi-step)','Vector basics (intro)','Matrix basics (intro)','Interval & set notation','Absolute value & distance applications','Inequality notation (compound)','Percent growth/decay contexts','Approximate irrationals','Error bounds & tolerance','Unit analysis in formulas'
+      ]},
+      ALG: { label: 'Algebra', subs: [
+        'Quadratic factoring (GCF)','Quadratic factoring (trinomial)','Quadratic factoring (difference of squares)','Solve quadratics by factoring','Completing the square (intro)','Quadratic formula & discriminant','Solve quadratic word problems','Graph quadratics in vertex form','Graph quadratics in standard form','Transformations of quadratics','Systems: linear–quadratic','Systems: two linear equations','Absolute value inequalities','Rational expressions (simplify)','Rational equations (intro)','Arithmetic & geometric sequences','Exponential equations (intro)'
+      ]},
+      FUN: { label: 'Functions', subs: [
+        'Function composition','Inverse functions (linear/quadratic simple)','Domain & range (algebraic)','Piecewise functions (graph & eval)','Exponential growth & decay','Logarithms (intro, properties)','Exponential–log inverse relationship','Average & instantaneous rate (intuitive)','Compare function models','Transformations of functions','Zeros & intercepts','Symmetry & end behavior','Recursive vs explicit (sequences)','Function operations (add/sub/mult)','Evaluate functions from graphs','Interpret parameters in context','Model real-world with functions'
+      ]},
+      GEO: { label: 'Geometry', subs: [
+        'Circle theorems (angles, chords, arcs)','Inscribed & central angles','Tangents & secants properties','Circle equations (x−h)^2+(y−k)^2=r^2','Coordinate geometry proofs','Similarity & dilations','Right triangle trig (SOH-CAH-TOA)','Law of Sines (intro)','Law of Cosines (intro)','Area by trig (1/2 ab sin C)','3D geometry: prisms/cylinders/cones/spheres','Cross-sections & nets','Transformations composition','Symmetry & rigid motions','Geometric constructions','Proofs (two-column/flow, intro)','Geometric optimization problems'
+      ]},
+      DSP: { label: 'Statistics & Probability', subs: [
+        'Scatter plots & correlation','Linear regression (informal line of best fit)','Interpret slope & intercept','Residuals (informal)','Sampling methods & bias','Experimental design & control','Normal model & z-scores','Comparing groups with box plots','Two-way tables & association','Conditional probability','Independent events & multiplication rule','Addition rule for probability','Permutations & combinations','Binomial probability (intro)','Simulations (design & run)','Margin of error (informal)','Data-driven decision making'
+      ]}
+    },
+    'Grade 11': {
+      NQ: { label: 'Number & Quantity', subs: [
+        'Rational exponents & radical equations','Complex numbers (all operations)','Polar form of complex (intro)','Vectors in the plane (intro)','Unit conversion & rates (advanced)','Scientific notation in science contexts','Significant digits & precision','Log scales (Richter, pH, decibels)','Sequences & series notation','Sigma notation (intro)','Financial math: compound interest','APY & APR (intro)','Growth/decay parameter interpretation','Error propagation (intro)','Dimensional analysis (advanced)','Approximate irrationals to N places','Rationalizing complex denominators'
+      ]},
+      ALG: { label: 'Algebra', subs: [
+        'Polynomial operations (add/sub/mult)','Factor by grouping & special patterns','Polynomial division (synthetic/long)','Remainder & Factor Theorems','Zeros & multiplicity','Graphing polynomial functions','Rational root theorem (intro)','Rational functions (simplify)','Rational equations & restrictions','Exponential & logarithmic equations','Log properties & change of base','Transformations of exponential/log','Piecewise & absolute value functions','Inequalities (polynomial & rational)','Systems (nonlinear cases)','Modeling with polynomials','Solve equations using technology (intro)'
+      ]},
+      FUN: { label: 'Functions', subs: [
+        'Function composition & inverses','Domain restrictions (composite/inverse)','Exponential & logarithmic models','Trigonometric functions (unit circle intro)','Trig graphs: amplitude/period/phase','Trig identities (Pythagorean, reciprocal)','Right triangle trigonometry (review)','Law of Sines & Cosines applications','Transformations across families','Even/odd & symmetry','Piecewise modeling','Inverse trig (intro)','Average rate of change across intervals','End behavior analysis','Asymptotes (rational/exponential)','Function operations & combinations','Parametric equations (intro)'
+      ]},
+      GEO: { label: 'Geometry', subs: [
+        'Analytic geometry: conics (intro)','Parabola focus-directrix (intro)','Circle & ellipse properties (intro)','Distance & midpoint applications','3D solids: surface area & volume','Cross-sections & solids of known cross-section (conceptual)','Coordinate proofs (advanced)','Vectors & dot product (intro)','Transformations & symmetry (advanced)','Trigonometry in geometry problems','Area using determinants (intro)','Geometric probability (intro)','Optimization with geometry','Similarity & scale in models','Proofs with algebraic reasoning','Rotations & compositions (advanced)','Loci & constructions (advanced)'
+      ]},
+      DSP: { label: 'Statistics & Probability', subs: [
+        'Sampling distributions (conceptual)','Confidence intervals (conceptual)','Margin of error & variability','Hypothesis testing ideas (conceptual)','Least-squares regression line','Interpret R^2 & residual plots','Transformations to linearize (log/exp)','Normal model applications','Binomial & geometric distributions (intro)','Conditional probability with trees','Independence vs dependence','Two-way tables & Simpson’s paradox (intro)','Design of experiments & randomization','Bias & confounding variables','Use of technology for analysis','Data storytelling & critique','Predict using models & error bounds'
+      ]}
+    },
+    'Grade 12': {
+      NQ: { label: 'Number & Quantity', subs: [
+        'Complex numbers (incl. division)','Rational exponents & solving radicals','Limits (intuitive) to polynomial functions','Rates & units in advanced contexts','Sigma notation & finite sums','Arithmetic & geometric series','Financial math: loans & annuities','e and continuous growth (intro)','Error bounds & differential (intuitive)','Dimensional analysis (STEM apps)','Rational approximations of irrationals','Precision, accuracy & tolerance','Scaling & orders of magnitude','Vectors (magnitude & direction)','Complex plane (plotting & modulus)','Polar ↔ rectangular (intro)','Operations with matrices (intro)'
+      ]},
+      ALG: { label: 'Algebra', subs: [
+        'Polynomial functions (degree, end behavior)','Find zeros & factors (advanced)','Polynomial inequalities','Rational functions: asymptotes & holes','Partial fraction (intro)','Exponential & logarithmic equations (advanced)','Log applications (half-life, pH)','Solve systems incl. 3×3 (intro matrices)','Absolute value & piecewise inequalities','Modeling with polynomial/exponential/log','Parametric forms (linear/quadratic)','Sequences & series applications','Proof by algebraic manipulation','Rate problems with systems','Inverse variation & power models','Optimization with algebraic models','Use tech to solve & verify'
+      ]},
+      FUN: { label: 'Functions', subs: [
+        'Inverse functions (advanced)','Composition with domain restrictions','Trig functions & identities (core set)','Trig equations (intro solutions)','Trig graphs & transformations','Exponential/log models (fit & interpret)','Rational function behavior & asymptotes','Piecewise modeling & continuity (informal)','Average vs instantaneous rate (limits intuition)','Limits from graphs/tables (intro)','End behavior & horizontal/oblique asymptotes','Function families & transformations','Inverse trig applications','Parametric & polar (intro)','Model comparison & selection','Function notation fluency (advanced)','Build new functions from old'
+      ]},
+      GEO: { label: 'Geometry', subs: [
+        'Conic sections: parabolas/circles/ellipses (basics)','Conic applications (reflective props, orbits intro)','Vectors & dot product (applications)','3D geometry & sections (advanced contexts)','Non-right triangle trig problems','Area & volume applications (optimization)','Coordinate proofs with conics (intro)','Rotations & transformations (advanced)','Similarity & scale in real models','Geometric probability (area/length)','Trig area formulas (general triangle)','Distance in 3D & analytic geometry','Locus proofs (advanced)','Nets & surface development','Design with geometry (STEM)','Rigid & non-rigid transformations','Composite transformations'
+      ]},
+      DSP: { label: 'Statistics & Probability', subs: [
+        'Normal distribution & z-scores (applied)','Confidence intervals & interpretation (informal)','Sampling distributions (informal CLT idea)','Comparing two groups (center/spread)','Least-squares regression & residuals','Interpret correlation & causation (critique)','Combinatorics: P(n,r), C(n,r) (applied)','Binomial & geometric distributions','Expected value in decision making','Conditional probability (Bayes intro)','Two-way tables & Simpson’s paradox','Experimental design & surveys','Bias & reliability in data sources','Using tech to simulate & analyze','Model evaluation & error','Data storytelling projects','Probability rules in context'
+      ]}
+    }
+  };
+
+  // ==================== SVG helpers & diagrams ====================
+  const Svg = ({children, w=220, h=170, className=''}) => React.createElement('svg', {width:w, height:h, viewBox:`0 0 ${w} ${h}`, className:`mx-auto my-2 ${className}`}, children);
+  const gridPaper = (cols=22, rows=14, cell=12) => {
+    const x0=12, y0=16, W=cols*cell, H=rows*cell, kids=[];
+    kids.push(React.createElement('rect',{x:x0,y:y0,width:W,height:H,stroke:'#0f172a',strokeWidth:1.5,fill:'none'}));
+    for(let i=1;i<cols;i++){ const X=x0+i*cell; const major=i%5===0; kids.push(React.createElement('line',{key:'vx'+i,x1:X,y1:y0,x2:X,y2:y0+H,stroke:major?'#60a5fa':'#bfdbfe',strokeWidth:major?1.25:0.75})); }
+    for(let j=1;j<rows;j++){ const Y=y0+j*cell; const major=j%5===0; kids.push(React.createElement('line',{key:'hz'+j,x1:x0,y1:Y,x2:x0+W,y2:Y,stroke:major?'#60a5fa':'#bfdbfe',strokeWidth:major?1.25:0.75})); }
+    return Svg({w:W+30,h:H+40,children:kids});
+  };
+  const coordPlane = (quadrants=4, step=20) => {
+    const W=340,H=250, L=28, T=20, R=W-20, B=H-28; const cx=(L+R)/2, cy=(T+B)/2; const kids=[]; const minor='#bfdbfe', major='#60a5fa';
+    let idx=0; for(let x=L; x<=R; x+=step){ idx++; const isMajor=idx%5===0; kids.push(React.createElement('line',{x1:x,y1:T,x2:x,y2:B,stroke:isMajor?major:minor,strokeWidth:isMajor?1.25:0.75})); }
+    idx=0; for(let y=T; y<=B; y+=step){ idx++; const isMajor=idx%5===0; kids.push(React.createElement('line',{x1:L,y1:y,x2:R,y2:y,stroke:isMajor?major:minor,strokeWidth:isMajor?1.25:0.75})); }
+    const x0 = quadrants===1? L : cx; const y0 = quadrants===1? B : cy;
+    kids.push(React.createElement('line',{x1:L,y1:y0,x2:R,y2:y0,stroke:'#0f172a',strokeWidth:2}));
+    kids.push(React.createElement('line',{x1:x0,y1:T,x2:x0,y2:B,stroke:'#0f172a',strokeWidth:2}));
+    kids.push(React.createElement('polygon',{points:`${R},${y0} ${R-6},${y0-4} ${R-6},${y0+4}`, fill:'#0f172a'}));
+    kids.push(React.createElement('polygon',{points:`${x0},${T} ${x0-4},${T+6} ${x0+4},${T+6}`, fill:'#0f172a'}));
+    kids.push(React.createElement('text',{x:R-12,y:y0-6,fontSize:12},'x')); kids.push(React.createElement('text',{x:x0+6,y:T+14,fontSize:12},'y'));
+    return Svg({w:W,h:H,children:kids});
+  };
+  const rightTriangle = (a=3, b=4, labelC='c') => {
+    const scale=18; const x0=40, y0=140; const pts=`${x0},${y0} ${x0+a*scale},${y0} ${x0+a*scale},${y0-b*scale}`;
+    const kids=[
+      React.createElement('polygon',{points:pts, fill:'#dbeafe', stroke:'#0f172a'}),
+      React.createElement('text',{x:x0+a*scale/2-8,y:y0+14,fontSize:12},`a=${a}`),
+      React.createElement('text',{x:x0+a*scale+6,y:y0-b*scale/2,fontSize:12},`b=${b}`),
+      React.createElement('text',{x:x0+a*scale/2-8,y:y0-b*scale-6,fontSize:12},`${labelC}=?`)
+    ];
+    return Svg({w:260,h:170,children:kids});
+  };
+  const circleDiagram = (r=randInt(2,8)) => {
+    const cx=110, cy=85; const kids=[
+      React.createElement('circle',{cx,cy, r:60, fill:'#fff', stroke:'#0f172a'}),
+      React.createElement('line',{x1:cx-60,y1:cy,x2:cx+60,y2:cy, stroke:'#0f172a'}),
+      React.createElement('line',{x1:cx,y1:cy, x2:cx, y2:cy-60, stroke:'#0f172a'}),
+      React.createElement('text',{x:12,y:20,fontSize:12},`r=${r}`)
+    ]; return Svg({w:240,h:170,children:kids});
+  };
+
+  // ==================== Generators ====================
+  // Helper: random nice fraction
+  const niceFrac = ()=>{ const d=[2,3,4,5,6,8,10,12][randInt(0,7)], n=randInt(1,d-1); return [n,d]; };
+
+  // NUMBER & QUANTITY
+  const nq_scientific_read = ()=>{ const a=+(randInt(10,99)/10).toFixed(1), e=randInt(3,8); return {prompt:`Write ${a}×10^${e} in standard form.`, answer:String(a*10**e), lines:2}; };
+  const nq_scientific_ops = ()=>{ const a=randInt(2,9), b=randInt(2,9), e=randInt(3,7), f=randInt(3,7); return {prompt:`( ${a}×10^${e} ) × ( ${b}×10^${f} )`, answer:`${a*b}×10^${e+f}`, lines:2}; };
+  const nq_radical_simplify = ()=>{ const k=[8,12,18,20,24,27,32,45,50,72][randInt(0,9)]; const a=Math.floor(Math.sqrt(k)); let m=1; for(let i=a;i>=2;i--){ if(k%(i*i)===0){ m=i; break; } } const outside=m, inside=k/(m*m); return {prompt:`Simplify: √${k}`, answer: outside===1? `√${inside}` : `${outside}√${inside}`, lines:2}; };
+  const nq_rational_exponent = ()=>{ const a=randInt(2,9), p=[1/2,2/3,3/2][randInt(0,2)]; let ans; if(p===1/2) ans=`√${a}`; else if(p===2/3) ans=`∛(${a}^2)`; else ans=`(√${a})^3`; return {prompt:`Rewrite ${a}^${p} as a radical.`, answer:ans, lines:2}; };
+  const nq_unit_convert = ()=>{ const miles=randInt(5,60); return {prompt:`Convert ${miles} miles to feet.`, answer:String(miles*5280), lines:2}; };
+  const nq_complex_add = ()=>{ const a=randInt(-6,6), b=randInt(1,6), c=randInt(-6,6), d=randInt(1,6); return {prompt:`Compute (${a}+${b}i)+(${c}+${d}i)`, answer:`${a+c}+${b+d}i`, lines:2}; };
+
+  // ALGEBRA
+  const alg_linear = ()=>{ const a=randInt(2,7), x=randInt(-6,6), b=randInt(-10,10); const c=a*x + b; return {prompt:`Solve: ${a}x + ${b} = ${c}`, answer:`x=${x}`, lines:2}; };
+  const alg_abs_eq = ()=>{ const a=randInt(1,6), b=randInt(2,10); return {prompt:`Solve: |x − ${a}| = ${b}`, answer:`x=${a+b} or x=${a-b}`, lines:2}; };
+  const alg_systems_sub = ()=>{ const m1=randInt(1,4), m2=randInt(1,4); const x=randInt(-4,4), y=randInt(-4,4); const b1=y-m1*x, b2=y-m2*x; return {prompt:`Solve the system: y=${m1}x+${b1} and y=${m2}x+${b2}`, answer:`(${x}, ${y})`, lines:3, diagram:coordPlane(4)}; };
+  const alg_fact_gcf = ()=>{ const a=randInt(2,6), b=randInt(2,6), c=a*b; return {prompt:`Factor: ${c}x + ${c*randInt(2,9)}`, answer:`${c}(x + ${randInt(2,9)}) (varies)`, lines:2}; };
+  const alg_quad_fact = ()=>{ const r1=randInt(-6,6)||-2, r2=randInt(-6,6)||3; const a=1, b=-(r1+r2), c=r1*r2; return {prompt:`Factor: x^2 ${b>=0?'+':''}${b}x ${c>=0?'+':''}${c}`, answer:`(x ${-r1>=0?'-':'+'} ${Math.abs(r1)})(x ${-r2>=0?'-':'+'} ${Math.abs(r2)})`, lines:3}; };
+  const alg_quad_formula = ()=>{ const a=1, b=randInt(-6,6), c=randInt(-9,9); const D=b*b-4*a*c; const s = D<0? `no real roots` : D===0? `x=${round(-b/(2*a),2)}` : `x=${round((-b+Math.sqrt(D))/(2*a),2)}, ${round((-b-Math.sqrt(D))/(2*a),2)}`; return {prompt:`Solve: x^2 ${b>=0?'+':''}${b}x ${c>=0?'+':''}${c} = 0`, answer:s, lines:3}; };
+  const alg_abs_ineq = ()=>{ const k=randInt(2,6); return {prompt:`Solve: |x| < ${k} (graph the solution)`, answer:`(−${k}, ${k})`, lines:2, diagram:gridPaper(18,6,12)}; };
+
+  // FUNCTIONS
+  const fun_eval = ()=>{ const a=randInt(2,6), b=randInt(-5,5), x=randInt(-4,4); return {prompt:`Given f(x)=${a}x+${b}, find f(${x}).`, answer:String(a*x+b), lines:1}; };
+  const fun_domain_range_graph = ()=>{ return {prompt:`State domain and range of the graphed relation.`, answer:`Domain & range depend on graph.`, lines:2, diagram:coordPlane(4)}; };
+  const fun_inverse_linear = ()=>{ const m=randInt(1,5), b=randInt(-6,6); return {prompt:`Find inverse of f(x)=${m}x+${b}`, answer:`f^{-1}(x)=(x−${b})/${m}`, lines:2}; };
+  const fun_comp_intro = ()=>{ const a=randInt(1,5), b=randInt(-4,4), c=randInt(1,5), d=randInt(-4,4), x=randInt(-3,3); const gx=c*x+d, fx=a*gx+b; return {prompt:`Let f(x)=${a}x+${b}, g(x)=${c}x+${d}. Compute (f∘g)(${x}).`, answer:String(fx), lines:2}; };
+  const fun_exp_growth = ()=>{ const A0=randInt(100,500), r=randInt(2,12); const t=randInt(1,5); const A=A0*Math.pow(1+r/100,t); return {prompt:`Growth: A=${A0}(1+${r}/100)^t. Find A after t=${t}.`, answer:String(Math.round(A)), lines:2}; };
+  const fun_log_eval = ()=>{ const b=[2,5,10][randInt(0,2)], p=randInt(1,4); return {prompt:`Evaluate log_${b}(${b**p})`, answer:String(p), lines:1}; };
+
+  // GEOMETRY
+  const geo_dist_mid = ()=>{ const x1=randInt(-6,6), y1=randInt(-6,6), x2=randInt(-6,6), y2=randInt(-6,6); const d=Math.sqrt((x2-x1)**2+(y2-y1)**2); const mx=(x1+x2)/2, my=(y1+y2)/2; return {prompt:`Find distance and midpoint between (${x1},${y1}) and (${x2},${y2}).`, answer:`d=${round(d,2)}, M=(${round(mx,2)}, ${round(my,2)})`, lines:2, diagram:coordPlane(4)}; };
+  const geo_circle_area = ()=>{ const r=randInt(3,9); return {prompt:`Area of circle with r=${r} cm (use π≈3.14)`, answer:`${round(3.14*r*r,2)} cm²`, lines:1, diagram:circleDiagram(r)}; };
+  const geo_pythag = ()=>{ const a=[3,5,6,7][randInt(0,3)], b=[4,12,8,24][randInt(0,3)]; const c=Math.sqrt(a*a+b*b); return {prompt:`Right triangle legs a=${a}, b=${b}. Find c.`, answer:`c=${round(c,2)}`, lines:2, diagram:rightTriangle(a,b)}; };
+  const geo_trig_ratio = ()=>{ const opp=randInt(3,9), adj=randInt(3,9); const hyp=Math.sqrt(opp**2+adj**2); return {prompt:`Right triangle with opp=${opp}, adj=${adj}. Find sin θ.`, answer:`${round(opp/hyp,2)}`, lines:2, diagram:rightTriangle(adj,opp,'hyp')}; };
+
+  // STATISTICS & PROBABILITY
+  const st_mean_sd = ()=>{ const arr=Array.from({length:7},()=>randInt(10,30)); const mean=arr.reduce((a,c)=>a+c,0)/arr.length; const sd=Math.sqrt(arr.reduce((s,x)=>s+(x-mean)**2,0)/arr.length); return {prompt:`Data: ${arr.join(', ')}. Find mean and (population) SD (round 2dp).`, answer:`mean=${round(mean,2)}, SD=${round(sd,2)}`, lines:2}; };
+  const st_zscore = ()=>{ const x=randInt(60,90), mu=randInt(65,85), sd=randInt(5,12); return {prompt:`Compute z for x=${x}, mean=${mu}, SD=${sd}.`, answer:`z=${round((x-mu)/sd,2)}`, lines:1}; };
+  const st_conditional = ()=>{ const A=randInt(20,60), B=randInt(20,60), AB=randInt(10,Math.min(A,B)); return {prompt:`In a class, P(A)=${A}%, P(B)=${B}%, P(A and B)=${AB}%. Find P(A|B).`, answer:`${round((AB/100)/(B/100),2)}`, lines:2}; };
+  const st_combinations = ()=>{ const n=randInt(6,12), r=randInt(2,Math.min(5,n-1)); const C=(n,k)=> k===0||k===n?1:Math.round(n!/(k!*(n-k)!)); // naive for small
+    // safer compute
+    const comb=(n,k)=>{ let res=1; for(let i=1;i<=k;i++){ res=res*(n-k+i)/i; } return Math.round(res); };
+    return {prompt:`Compute C(${n},${r}).`, answer:String(comb(n,r)), lines:1}; };
+
+  // Strand→Generators (banks)
+  const BANK = {
+    NQ:[nq_scientific_read, nq_scientific_ops, nq_radical_simplify, nq_rational_exponent, nq_unit_convert, nq_complex_add],
+    ALG:[alg_linear, alg_abs_eq, alg_systems_sub, alg_fact_gcf, alg_quad_fact, alg_quad_formula, alg_abs_ineq],
+    FUN:[fun_eval, fun_domain_range_graph, fun_inverse_linear, fun_comp_intro, fun_exp_growth, fun_log_eval],
+    GEO:[geo_dist_mid, geo_circle_area, geo_pythag, geo_trig_ratio],
+    DSP:[st_mean_sd, st_zscore, st_conditional, st_combinations]
+  };
+
+  // Exact subtopic→generator mapping (keyword-based precision)
+  function generatorsForSubtopic(strandKey, subtopic){
+    const s=subtopic.toLowerCase();
+    if(strandKey==='NQ'){
+      if(s.includes('scientific notation') && s.includes('operations')) return [nq_scientific_ops];
+      if(s.includes('scientific notation')) return [nq_scientific_read];
+      if(s.includes('radical') && (s.includes('simplify')||s.includes('operations'))) return [nq_radical_simplify];
+      if(s.includes('rational exponents')) return [nq_rational_exponent];
+      if(s.includes('unit conversion')||s.includes('dimensional')) return [nq_unit_convert];
+      if(s.includes('complex')) return [nq_complex_add];
+      return BANK.NQ;
+    }
+    if(strandKey==='ALG'){
+      if(s.includes('linear') && s.includes('solve')) return [alg_linear];
+      if(s.includes('absolute value') && s.includes('equations')) return [alg_abs_eq];
+      if(s.includes('system')) return [alg_systems_sub];
+      if(s.includes('factoring') && s.includes('trinomial')) return [alg_quad_fact];
+      if(s.includes('quadratic formula')||s.includes('completing the square')||s.includes('discriminant')) return [alg_quad_formula];
+      if(s.includes('absolute value') && s.includes('inequal')) return [alg_abs_ineq];
+      return BANK.ALG;
+    }
+    if(strandKey==='FUN'){
+      if(s.includes('evaluate')||s.includes('function notation')) return [fun_eval];
+      if(s.includes('domain')||s.includes('range')) return [fun_domain_range_graph];
+      if(s.includes('inverse')) return [fun_inverse_linear];
+      if(s.includes('composition')) return [fun_comp_intro];
+      if(s.includes('exponential') && (s.includes('growth')||s.includes('decay'))) return [fun_exp_growth];
+      if(s.includes('log')) return [fun_log_eval];
+      return BANK.FUN;
+    }
+    if(strandKey==='GEO'){
+      if(s.includes('distance')||s.includes('midpoint')) return [geo_dist_mid];
+      if(s.includes('circle') && (s.includes('area')||s.includes('circumference'))) return [geo_circle_area];
+      if(s.includes('pythag')) return [geo_pythag];
+      if(s.includes('trig')||s.includes('soh')||s.includes('toa')) return [geo_trig_ratio];
+      return BANK.GEO;
+    }
+    if(strandKey==='DSP'){
+      if(s.includes('standard deviation')||s.includes('mean')) return [st_mean_sd];
+      if(s.includes('z-score')||s.includes('normal')) return [st_zscore];
+      if(s.includes('conditional')) return [st_conditional];
+      if(s.includes('permutation')||s.includes('combination')||s.includes('c(')) return [st_combinations];
+      return BANK.DSP;
+    }
+    return BANK.NQ;
+  }
+
+  // ==================== App ====================
+  function App(){
+    const [grade,setGrade] = useState('Grade 9');
+    const [strandKey,setStrandKey] = useState('NQ');
+    const [subtopic,setSubtopic] = useState(STRANDS['Grade 9'].NQ.subs[0]);
+    const [sheetType,setSheetType] = useState('Mathematics Practice');
+    const [schoolMode,setSchoolMode] = useState('default'); // default | custom | blank
+    const [schoolCustom,setSchoolCustom] = useState('Dream Center Academy Christian School');
+    const [count,setCount] = useState(12);
+    const [includeExample,setIncludeExample] = useState(true);
+    const [includeAnswers,setIncludeAnswers] = useState(true);
+    const [mixMode,setMixMode] = useState('off'); // 'off' | 'strand' | 'all'
+    const [refreshKey,setRefreshKey] = useState(0);
+
+    const strands = STRANDS[grade];
+    const strandObj = strands[strandKey];
+    useEffect(()=>{ if(!strandObj.subs.includes(subtopic)) setSubtopic(strandObj.subs[0]); },[grade,strandKey]);
+
+    const questions = useMemo(()=>{
+      let pool;
+      if(mixMode==='all'){
+        const keys = Object.keys(STRANDS[grade]);
+        pool = keys.flatMap(k => (BANK[k]||[]));
+      } else if(mixMode==='strand'){
+        pool = (strandKey in BANK) ? BANK[strandKey] : BANK.NQ;
+      } else { // exact subtopic only
+        pool = generatorsForSubtopic(strandKey, subtopic);
+      }
+      const gens = shuffle(pool);
+      const picks=[]; let i=0; while(picks.length<count){ const g=gens[i % gens.length]; picks.push({...g(), n:picks.length+1}); i++; }
+      return picks;
+    },[grade,strandKey,subtopic,count,refreshKey,mixMode]);
+
+    const schoolTitle = schoolMode==='default' ? 'Dream Center Academy Christian School' : schoolMode==='custom' ? schoolCustom : '';
+    const cycleMix = ()=> setMixMode(m=> m==='off' ? 'strand' : m==='strand' ? 'all' : 'off');
+    const mixLabel = mixMode==='off' ? 'Mix: Off (Exact subtopic)' : mixMode==='strand' ? 'Mix: Within selected strand' : 'Mix: Across ALL strands';
+
+    return React.createElement('div',{className:'p-4 md:p-8 max-w-6xl mx-auto'},[
+      // Controls
+      React.createElement('div',{className:'no-print mb-6 bg-white rounded-2xl shadow-xl p-4 grid md:grid-cols-3 gap-4'},[
+        (function(){
+          const items=['Grade 9','Grade 10','Grade 11','Grade 12'];
+          return React.createElement('div',null,[React.createElement('div',{className:'text-sm font-medium'},'Grade'), React.createElement('select',{value:grade,onChange:e=>setGrade(e.target.value),className:'mt-1 w-full border rounded-md px-3 py-2'}, items.map(x=>React.createElement('option',{key:x,value:x},x)) )]);
+        })(),
+        (function(){
+          const items=Object.keys(strands).map(k=>({label:strands[k].label,value:k}));
+          return React.createElement('div',null,[React.createElement('div',{className:'text-sm font-medium'},'Strand'), React.createElement('select',{value:strandKey,onChange:e=>setStrandKey(e.target.value),className:'mt-1 w-full border rounded-md px-3 py-2'}, items.map(o=>React.createElement('option',{key:o.value,value:o.value},o.label)) )]);
+        })(),
+        (function(){
+          return React.createElement('div',null,[React.createElement('div',{className:'text-sm font-medium'},'Subtopic (shows on worksheet header)'), React.createElement('select',{value:subtopic,onChange:e=>setSubtopic(e.target.value),className:'mt-1 w-full border rounded-md px-3 py-2'}, strandObj.subs.map(s=>React.createElement('option',{key:s,value:s},s)) )]);
+        })(),
+        (function(){
+          const items=['Mathematics Practice','Mathematics Quiz','Mathematics Homework','Mathematics Assessment','Mathematics Test'];
+          return React.createElement('div',null,[React.createElement('div',{className:'text-sm font-medium'},'Worksheet Type'), React.createElement('select',{value:sheetType,onChange:e=>setSheetType(e.target.value),className:'mt-1 w-full border rounded-md px-3 py-2'}, items.map(x=>React.createElement('option',{key:x,value:x},x)) )]);
+        })(),
+        React.createElement('div',null,[React.createElement('div',{className:'text-sm font-medium'},'# of Questions'), React.createElement('input',{type:'number',min:4,max:40,value:count,onChange:e=>setCount(Math.max(4,Math.min(40,parseInt(e.target.value||'0')))),className:'mt-1 w-full border rounded-md px-3 py-2'})]),
+        (function(){
+          const items=[{label:'Dream Center Academy Christian School',value:'default'},{label:'Custom',value:'custom'},{label:'Leave blank (fill by hand)',value:'blank'}];
+          return React.createElement('div',null,[React.createElement('div',{className:'text-sm font-medium'},'School name'), React.createElement('select',{value:schoolMode,onChange:e=>setSchoolMode(e.target.value),className:'mt-1 w-full border rounded-md px-3 py-2'}, items.map(o=>React.createElement('option',{key:o.value,value:o.value},o.label)) ), schoolMode==='custom'? React.createElement('input',{value:schoolCustom,onChange:e=>setSchoolCustom(e.target.value),placeholder:'Enter school name',className:'mt-2 w-full border rounded-md px-3 py-2'}):null]);
+        })(),
+        React.createElement('label',{className:'flex items-center gap-2 text-sm'},[React.createElement('input',{type:'checkbox',checked:includeExample,onChange:e=>setIncludeExample(e.target.checked)}),' Include worked example (with solution)']),
+        React.createElement('label',{className:'flex items-center gap-2 text-sm'},[React.createElement('input',{type:'checkbox',checked:includeAnswers,onChange:e=>setIncludeAnswers(e.target.checked)}),' Include Answer Page at end']),
+        React.createElement('div',{className:'md:col-span-3 flex flex-wrap gap-2 pt-2 items-center'},[
+          React.createElement('button',{onClick:()=>setRefreshKey(x=>x+1),className:'px-4 py-2 rounded-lg text-white bg-orange-600 hover:bg-orange-700'},'Generate'),
+          React.createElement('button',{onClick:()=>window.print(),className:'px-4 py-2 rounded-lg text-white bg-emerald-600 hover:bg-emerald-700'},'Print / Save PDF'),
+          React.createElement('button',{onClick:()=>{cycleMix(); setRefreshKey(x=>x+1);},className:'px-4 py-2 rounded-lg text-white bg-blue-600 hover:bg-blue-700'}, mixLabel)
+        ])
+      ]),
+
+      // Printable sheet
+      React.createElement('div',{className:'bg-white p-6 rounded-2xl shadow-xl print:shadow-none'},[
+        // Header row
+        React.createElement('div',{className:'grid grid-cols-1 md:grid-cols-3 gap-4 items-center'},[
+          React.createElement('div',null,[
+            (schoolMode!=='blank' && schoolTitle) ? React.createElement('div',{className:'text-xl school-gradient'}, schoolTitle) : React.createElement('div',{className:'border-b-2 border-black h-8'})
+          ]),
+          React.createElement('div',{className:'text-center'},[
+            React.createElement('div',{className:'text-lg type-green'}, sheetType),
+            React.createElement('div',{className:'mt-1 font-semibold'}, subtopic),
+            React.createElement('div',{className:'text-sm opacity-70'}, `${grade} • ${strands[strandKey].label}${mixMode!=='off' ? ' • '+(mixMode==='strand'?'MIX: Strand':'MIX: All') : ''}`)
+          ]),
+          React.createElement('div',{className:'flex flex-col gap-2'},[
+            React.createElement('div',{className:'flex items-center gap-2'},[
+              React.createElement('span',null,'Name:'), React.createElement('div',{className:'flex-1 border-b-2 border-black h-7'})
+            ]),
+            React.createElement('div',{className:'grid grid-cols-2 gap-3'},[
+              React.createElement('div',{className:'flex items-center gap-2'},[
+                React.createElement('span',null,'Date:'), React.createElement('div',{className:'flex-1 border-b-2 border-black h-7'}, todayISO())
+              ]),
+              React.createElement('div',{className:'flex items-center gap-2 justify-end'},[
+                React.createElement('span',{className:'font-semibold'},'Score:'),
+                React.createElement('div',{className:'border-2 border-black rounded-xl h-12 w-28 flex items-center justify-center text-xl font-bold'}, ' / ')
+              ])
+            ])
+          ])
+        ]),
+        // Blue separator
+        React.createElement('div',{className:'mt-4 border-b-4', style:{borderColor:'#1d4ed8'}}),
+
+        // Worked example (aligned tip)
+        includeExample ? React.createElement('div',{className:'mt-4 p-3 rounded-xl border-2', style:{borderColor:'#f59e0b', background:'#fff7ed'}},[
+          React.createElement('div',{className:'font-semibold', style:{color:'#c2410c'}}, 'Worked Example'),
+          React.createElement('div',{className:'mt-1 text-sm'},
+            (strandKey==='ALG' && subtopic.toLowerCase().includes('quadratic')) ? 'For ax^2+bx+c=0, use factoring if possible; otherwise quadratic formula.' :
+            (strandKey==='FUN' && (subtopic.toLowerCase().includes('inverse')||subtopic.toLowerCase().includes('composition'))) ? 'Swap x and y to find inverse; compose by substituting g(x) into f(x).' :
+            (strandKey==='GEO' && subtopic.toLowerCase().includes('pythag')) ? 'Use a^2+b^2=c^2 and simplify radicals if needed.' :
+            (strandKey==='DSP' && (subtopic.toLowerCase().includes('z-score')||subtopic.toLowerCase().includes('normal'))) ? 'z=(x−μ)/σ; 68–95–99.7 rule estimates probabilities.' :
+            (strandKey==='NQ' && subtopic.toLowerCase().includes('scientific notation')) ? 'Multiply significands; add exponents (or subtract when dividing).' :
+            'Show clear steps and justify each transformation or rule.'
+          )
+        ]) : null,
+
+        // Questions list
+        React.createElement('ol',{className:'mt-6 space-y-6 list-decimal pl-6'}, questions.map((q,i)=>
+          React.createElement('li',{key:i,className:'break-inside-avoid'},[
+            React.createElement('div',{className:'text-base md:text-lg font-medium'}, q.prompt),
+            q.diagram ? React.createElement('div',{className:'mt-2'}, q.diagram) : null,
+            React.createElement('div',{className:'my-2'}, Array.from({length:q.lines||3}).map((_,k)=>React.createElement('div',{key:k,className:'border-b border-black h-6'})))
+          ])
+        ))
+      ]),
+
+      // Answer Page (optional)
+      includeAnswers ? React.createElement('div',{className:'bg-white p-6 rounded-2xl shadow-xl mt-8 page-break print:shadow-none'},[
+        React.createElement('div',{className:'text-center'},[
+          React.createElement('div',{className:'text-lg font-bold type-green'}, 'Answer Key'),
+          React.createElement('div',null, `${grade} • ${strands[strandKey].label} • ${subtopic}${mixMode!=='off' ? ' • '+(mixMode==='strand'?'MIX: Strand':'MIX: All') : ''}`)
+        ]),
+        React.createElement('div',{className:'mt-4 border-b-4', style:{borderColor:'#1d4ed8'}}),
+        React.createElement('ol',{className:'mt-4 space-y-2 list-decimal pl-6'}, questions.map((q,i)=>
+          React.createElement('li',{key:'a'+i}, q.answer || '—')
+        ))
+      ]) : null
+    ]);
+  }
+
+  const root = ReactDOM.createRoot(document.getElementById('root'));
+  root.render(React.createElement(App));
+  </script>
+</body>
+</html>
